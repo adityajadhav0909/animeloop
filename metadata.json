@@ -1,0 +1,6 @@
+{
+  "name": "ANIMELOOP",
+  "description": "Premium anime streaming and discovery app with curated catalogs, cloud watchlists, watch history, and playback controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

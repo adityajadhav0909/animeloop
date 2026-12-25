@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "Admin Marker",
+      "description": "Trusted marker document granting platform administrator privileges.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Admin email address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp set via serverTimestamp." }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Anime": {
+      "title": "Anime Series",
+      "description": "Catalog metadata for an anime series on ANIMELOOP.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string" },
+        "titleJp": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "genres": { "type": "array" },
+        "characters": { "type": "array" },
+        "releaseYear": { "type": "integer" },
+        "totalEpisodes": { "type": "integer" },
+        "seasonsCount": { "type": "integer" },
+        "rating": { "type": "number" },
+        "studio": { "type": "string" },
+        "status": { "type": "string", "enum": ["Airing", "Completed", "Upcoming"] },
+        "posterKey": { "type": "string" },
+        "bannerKey": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "bannerUrl": { "type": "string" },
+        "featured": { "type": "boolean" },
+        "trendingRank": { "type": "integer" },
+        "popularityScore": { "type": "integer" },
+        "watchCount": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["titleEn", "titleJp", "synopsis", "genres", "characters", "releaseYear", "totalEpisodes", "seasonsCount", "rating", "studio", "status", "posterKey", "bannerKey", "featured", "trendingRank", "popularityScore", "watchCount", "published", "createdAt", "updatedAt"]
+    },
+    "Episode": {
+      "title": "Episode",
+      "description": "Episode metadata and authorized stream sources belonging to an anime series.",
+      "type": "object",
+      "properties": {
+        "animeId": { "type": "string" },
+        "seasonNumber": { "type": "integer" },
+        "episodeNumber": { "type": "integer" },
+        "title": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "durationSeconds": { "type": "integer" },
+        "introStartSec": { "type": "integer" },
+        "introEndSec": { "type": "integer" },
+        "thumbnailKey": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "videoUrlHd": { "type": "string" },
+        "videoUrlFhd": { "type": "string" },
+        "videoUrlSd": { "type": "string" },
+        "subtitleEn": { "type": "string" },
+        "subtitleJp": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["animeId", "seasonNumber", "episodeNumber", "title", "synopsis", "durationSeconds", "introStartSec", "introEndSec", "thumbnailKey", "videoUrlHd", "published", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Anime discovery genre or category definition.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "accentHex", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile and playback preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "preferredQuality": { "type": "string", "enum": ["1080p", "720p", "480p", "Auto"] },
+        "preferredSubtitle": { "type": "string", "enum": ["English", "Japanese", "Off"] },
+        "preferredSpeed": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "LibraryEntry": {
+      "title": "Library Entry",
+      "description": "User's personal anime watchlist status and favorite state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "animeId": { "type": "string" },
+        "animeTitle": { "type": "string" },
+        "posterKey": { "type": "string" },
+        "posterUrl": { "type": "string" },
+        "genres": { "type": "array" },
+        "totalEpisodes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["WATCHING", "COMPLETED", "PLAN_TO_WATCH", "ON_HOLD", "DROPPED"] },
+        "favorite": { "type": "boolean" },
+        "episodesWatched": { "type": "integer" },
+        "userRating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "animeId", "animeTitle", "posterKey", "genres", "totalEpisodes", "status", "favorite", "episodesWatched", "userRating", "createdAt", "updatedAt"]
+    },
+    "WatchHistoryEntry": {
+      "title": "Watch History Entry",
+      "description": "Episode watch progress for Continue Watching and Watch History.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "animeId": { "type": "string" },
+        "animeTitle": { "type": "string" },
+        "episodeId": { "type": "string" },
+        "episodeNumber": { "type": "integer" },
+        "episodeTitle": { "type": "string" },
+        "seasonNumber": { "type": "integer" },
+        "posterKey": { "type": "string" },
+        "thumbnailKey": { "type": "string" },
+        "positionMs": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "animeId", "animeTitle", "episodeId", "episodeNumber", "episodeTitle", "seasonNumber", "posterKey", "thumbnailKey", "positionMs", "durationMs", "completed", "createdAt", "updatedAt"]
+    },
+    "SearchHistoryEntry": {
+      "title": "Search History Entry",
+      "description": "Saved search query for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "query": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "query", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin role marker documents."
+    },
+    "/anime/{animeId}": {
+      "schema": { "$ref": "#/entities/Anime" },
+      "description": "Anime catalog series documents."
+    },
+    "/anime/{animeId}/episodes/{episodeId}": {
+      "schema": { "$ref": "#/entities/Episode" },
+      "description": "Episodes belonging to an anime series."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Anime genres and categories."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile."
+    },
+    "/users/{userId}/library/{animeId}": {
+      "schema": { "$ref": "#/entities/LibraryEntry" },
+      "description": "Personal anime library list entries."
+    },
+    "/users/{userId}/history/{episodeId}": {
+      "schema": { "$ref": "#/entities/WatchHistoryEntry" },
+      "description": "Per-episode watch history and continue watching progress."
+    },
+    "/users/{userId}/search_history/{entryId}": {
+      "schema": { "$ref": "#/entities/SearchHistoryEntry" },
+      "description": "Per-user recent search queries."
+    }
+  }
+}

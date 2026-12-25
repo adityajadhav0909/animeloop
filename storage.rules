@@ -1,0 +1,55 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        'email_verified' in request.auth.token &&
+        'email' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'adityajadhav37545@gmail.com';
+    }
+
+    // Matches the named Firestore Enterprise database provisioned for ANIMELOOP
+    function hasAdminUserRole() {
+      return isSignedIn() &&
+        firestore.exists(
+          /databases/ai-studio-android-animeloo-362ecee0-980c-414a-9681-ac16ce90e330/documents/users/$(request.auth.uid)
+        ) &&
+        firestore.get(
+          /databases/ai-studio-android-animeloo-362ecee0-980c-414a-9681-ac16ce90e330/documents/users/$(request.auth.uid)
+        ).data.role == 'ADMIN';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || hasAdminUserRole();
+    }
+
+    // Anime posters & banners (images only, max 8 MB)
+    match /posters/{animeId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() &&
+        request.resource.size <= 8 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin();
+    }
+
+    // Authorized episode video files (video only, max 200 MB)
+    match /videos/{animeId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() &&
+        request.resource.size <= 200 * 1024 * 1024 &&
+        request.resource.contentType.matches('video/.*');
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,353 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helper Functions ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        'email_verified' in request.auth.token &&
+        'email' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'adityajadhav37545@gmail.com';
+    }
+
+    function hasAdminUserRole() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || hasAdminUserRole();
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalHttpsUrl(data, field, maxLen) {
+      return !(field in data) ||
+        (data[field] is string && data[field].size() <= maxLen && data[field].matches('^https://.*$'));
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAnime(data) {
+      return data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        data.titleJp is string && data.titleJp.size() >= 1 && data.titleJp.size() <= 140 &&
+        data.synopsis is string && data.synopsis.size() >= 1 && data.synopsis.size() <= 2000 &&
+        isValidStringList(data.genres, 8) &&
+        isValidStringList(data.characters, 12) &&
+        data.releaseYear is int && data.releaseYear >= 1950 && data.releaseYear <= 2035 &&
+        data.totalEpisodes is int && data.totalEpisodes >= 0 && data.totalEpisodes <= 5000 &&
+        data.seasonsCount is int && data.seasonsCount >= 1 && data.seasonsCount <= 100 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 10 &&
+        data.studio is string && data.studio.size() >= 1 && data.studio.size() <= 120 &&
+        data.status in ['Airing', 'Ongoing', 'Completed', 'Upcoming'] &&
+        data.posterKey is string && data.posterKey.size() >= 1 && data.posterKey.size() <= 64 &&
+        data.bannerKey is string && data.bannerKey.size() >= 1 && data.bannerKey.size() <= 64 &&
+        isOptionalHttpsUrl(data, 'posterUrl', 1000) &&
+        isOptionalHttpsUrl(data, 'bannerUrl', 1000) &&
+        data.featured is bool &&
+        data.trendingRank is int && data.trendingRank >= 0 && data.trendingRank <= 1000 &&
+        data.popularityScore is int && data.popularityScore >= 0 && data.popularityScore <= 10000000 &&
+        data.watchCount is int && data.watchCount >= 0 && data.watchCount <= 1000000000 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEpisode(data, animeId) {
+      return data.animeId == animeId &&
+        data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 100 &&
+        data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 5000 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.synopsis is string && data.synopsis.size() <= 1500 &&
+        data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 86400 &&
+        data.introStartSec is int && data.introStartSec >= 0 && data.introStartSec <= 3600 &&
+        data.introEndSec is int && data.introEndSec >= 0 && data.introEndSec <= 3600 &&
+        data.thumbnailKey is string && data.thumbnailKey.size() >= 1 && data.thumbnailKey.size() <= 64 &&
+        isOptionalHttpsUrl(data, 'thumbnailUrl', 1000) &&
+        data.videoUrlHd is string && data.videoUrlHd.size() >= 8 && data.videoUrlHd.size() <= 1000 &&
+        data.videoUrlHd.matches('^https://.*$') &&
+        isOptionalHttpsUrl(data, 'videoUrlFhd', 1000) &&
+        isOptionalHttpsUrl(data, 'videoUrlSd', 1000) &&
+        isOptionalHttpsUrl(data, 'subtitleEn', 1000) &&
+        isOptionalHttpsUrl(data, 'subtitleJp', 1000) &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.accentHex is string && data.accentHex.size() == 7 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isOptionalString(data, 'email', 200) &&
+        isOptionalString(data, 'bio', 300) &&
+        isOptionalString(data, 'avatarUrl', 1000) &&
+        data.role in ['USER', 'ADMIN'] &&
+        (!('preferredQuality' in data) || data.preferredQuality in ['1080p', '720p', '480p', 'Auto']) &&
+        (!('preferredSubtitle' in data) || data.preferredSubtitle in ['English', 'Japanese', 'Off']) &&
+        (!('preferredSpeed' in data) || (data.preferredSpeed is number && data.preferredSpeed >= 0.5 && data.preferredSpeed <= 2.5)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLibraryEntry(data, userId, animeId) {
+      return data.userId == userId &&
+        data.animeId == animeId &&
+        data.animeTitle is string && data.animeTitle.size() >= 1 && data.animeTitle.size() <= 140 &&
+        data.posterKey is string && data.posterKey.size() >= 1 && data.posterKey.size() <= 64 &&
+        isOptionalString(data, 'posterUrl', 1000) &&
+        isValidStringList(data.genres, 8) &&
+        data.totalEpisodes is int && data.totalEpisodes >= 0 && data.totalEpisodes <= 5000 &&
+        data.status in ['WATCHING', 'COMPLETED', 'PLAN_TO_WATCH', 'ON_HOLD', 'DROPPED'] &&
+        data.favorite is bool &&
+        data.episodesWatched is int && data.episodesWatched >= 0 && data.episodesWatched <= 5000 &&
+        data.userRating is number && data.userRating >= 0 && data.userRating <= 10 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWatchHistoryEntry(data, userId, episodeId) {
+      return data.userId == userId &&
+        data.episodeId == episodeId &&
+        data.animeId is string && data.animeId.size() >= 1 && data.animeId.size() <= 128 &&
+        data.animeTitle is string && data.animeTitle.size() >= 1 && data.animeTitle.size() <= 140 &&
+        data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 5000 &&
+        data.episodeTitle is string && data.episodeTitle.size() >= 1 && data.episodeTitle.size() <= 160 &&
+        data.seasonNumber is int && data.seasonNumber >= 1 && data.seasonNumber <= 100 &&
+        data.posterKey is string && data.posterKey.size() >= 1 && data.posterKey.size() <= 64 &&
+        data.thumbnailKey is string && data.thumbnailKey.size() >= 1 && data.thumbnailKey.size() <= 64 &&
+        data.positionMs is int && data.positionMs >= 0 && data.positionMs <= 86400000 &&
+        data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000 &&
+        data.completed is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSearchHistoryEntry(data, userId) {
+      return data.userId == userId &&
+        data.query is string && data.query.size() >= 1 && data.query.size() <= 100 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Anime Catalog (published items readable by signed-in users; admin manages)
+    // Note: No /admins collection is used; admin status lives on users/{uid}.role == 'ADMIN'.
+    // Any access to /admins is denied by the default-deny rule above.
+    match /anime/{animeId} {
+      allow get: if isValidId(animeId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+
+      allow create: if isValidId(animeId) && isAdmin() &&
+        incoming().keys().hasAll([
+          'titleEn', 'titleJp', 'synopsis', 'genres', 'characters',
+          'releaseYear', 'totalEpisodes', 'seasonsCount', 'rating', 'studio',
+          'status', 'posterKey', 'bannerKey', 'featured', 'trendingRank',
+          'popularityScore', 'watchCount', 'published', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'titleEn', 'titleJp', 'synopsis', 'genres', 'characters',
+          'releaseYear', 'totalEpisodes', 'seasonsCount', 'rating', 'studio',
+          'status', 'posterKey', 'bannerKey', 'posterUrl', 'bannerUrl', 'featured',
+          'trendingRank', 'popularityScore', 'watchCount', 'published', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidAnime(incoming());
+
+      allow update: if isValidId(animeId) && isAdmin() &&
+        isValidAnime(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleJp', 'synopsis', 'genres', 'characters',
+          'releaseYear', 'totalEpisodes', 'seasonsCount', 'rating', 'studio',
+          'status', 'posterKey', 'bannerKey', 'posterUrl', 'bannerUrl', 'featured',
+          'trendingRank', 'popularityScore', 'watchCount', 'published', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(animeId) && isAdmin();
+
+      // Episodes subcollection
+      match /episodes/{episodeId} {
+        allow get: if isValidId(animeId) && isValidId(episodeId) && isSignedIn() && (existing().published == true || isAdmin());
+        allow list: if isSignedIn() && (existing().published == true || isAdmin());
+
+        allow create: if isValidId(animeId) && isValidId(episodeId) && isAdmin() &&
+          incoming().keys().hasAll([
+            'animeId', 'seasonNumber', 'episodeNumber', 'title', 'synopsis',
+            'durationSeconds', 'introStartSec', 'introEndSec', 'thumbnailKey',
+            'videoUrlHd', 'published', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'animeId', 'seasonNumber', 'episodeNumber', 'title', 'synopsis',
+            'durationSeconds', 'introStartSec', 'introEndSec', 'thumbnailKey',
+            'thumbnailUrl', 'videoUrlHd', 'videoUrlFhd', 'videoUrlSd',
+            'subtitleEn', 'subtitleJp', 'published', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidEpisode(incoming(), animeId);
+
+        allow update: if isValidId(animeId) && isValidId(episodeId) && isAdmin() &&
+          isValidEpisode(incoming(), animeId) &&
+          incoming().animeId == existing().animeId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'seasonNumber', 'episodeNumber', 'title', 'synopsis',
+            'durationSeconds', 'introStartSec', 'introEndSec', 'thumbnailKey',
+            'thumbnailUrl', 'videoUrlHd', 'videoUrlFhd', 'videoUrlSd',
+            'subtitleEn', 'subtitleJp', 'published', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(animeId) && isValidId(episodeId) && isAdmin();
+      }
+    }
+
+    // 3. Categories / Genres
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (existing().active == true || isAdmin());
+
+      allow create: if isValidId(categoryId) && isAdmin() &&
+        incoming().keys().hasAll(['name', 'description', 'accentHex', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'description', 'accentHex', 'sortOrder', 'active', 'createdAt', 'updatedAt']) &&
+        isValidCategory(incoming());
+
+      allow update: if isValidId(categoryId) && isAdmin() &&
+        isValidCategory(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'accentHex', 'sortOrder', 'active', 'updatedAt']);
+
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // 4. Users (PII isolated strictly to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'bio', 'avatarUrl', 'role', 'preferredQuality', 'preferredSubtitle', 'preferredSpeed', 'createdAt', 'updatedAt']) &&
+        (incoming().role == 'USER' || isAdmin()) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'bio', 'avatarUrl', 'preferredQuality', 'preferredSubtitle', 'preferredSpeed', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'role', 'updatedAt']))
+        );
+
+      // Prevent ordinary users from deleting their own document and prevent admin self-deletion
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+
+      // 4a. Personal Anime Library
+      match /library/{animeId} {
+        allow get: if isValidId(userId) && isValidId(animeId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(animeId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'animeId', 'animeTitle', 'posterKey', 'genres', 'totalEpisodes', 'status', 'favorite', 'episodesWatched', 'userRating', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'animeId', 'animeTitle', 'posterKey', 'posterUrl', 'genres', 'totalEpisodes', 'status', 'favorite', 'episodesWatched', 'userRating', 'createdAt', 'updatedAt']) &&
+          isValidLibraryEntry(incoming(), userId, animeId);
+
+        allow update: if isValidId(userId) && isValidId(animeId) && isOwner(userId) &&
+          isValidLibraryEntry(incoming(), userId, animeId) &&
+          incoming().userId == existing().userId &&
+          incoming().animeId == existing().animeId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['animeTitle', 'posterKey', 'posterUrl', 'genres', 'totalEpisodes', 'status', 'favorite', 'episodesWatched', 'userRating', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(animeId) && isOwner(userId);
+      }
+
+      // 4b. Watch History / Continue Watching
+      match /history/{episodeId} {
+        allow get: if isValidId(userId) && isValidId(episodeId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(episodeId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'animeId', 'animeTitle', 'episodeId', 'episodeNumber', 'episodeTitle', 'seasonNumber', 'posterKey', 'thumbnailKey', 'positionMs', 'durationMs', 'completed', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'animeId', 'animeTitle', 'episodeId', 'episodeNumber', 'episodeTitle', 'seasonNumber', 'posterKey', 'thumbnailKey', 'positionMs', 'durationMs', 'completed', 'createdAt', 'updatedAt']) &&
+          isValidWatchHistoryEntry(incoming(), userId, episodeId);
+
+        allow update: if isValidId(userId) && isValidId(episodeId) && isOwner(userId) &&
+          isValidWatchHistoryEntry(incoming(), userId, episodeId) &&
+          incoming().userId == existing().userId &&
+          incoming().episodeId == existing().episodeId &&
+          incoming().animeId == existing().animeId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['animeTitle', 'episodeNumber', 'episodeTitle', 'seasonNumber', 'posterKey', 'thumbnailKey', 'positionMs', 'durationMs', 'completed', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(episodeId) && isOwner(userId);
+      }
+
+      // 4c. Search History
+      match /search_history/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(entryId) && isOwner(userId) &&
+          incoming().keys().hasAll(['userId', 'query', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'query', 'createdAt', 'updatedAt']) &&
+          isValidSearchHistoryEntry(incoming(), userId);
+
+        allow update: if isValidId(userId) && isValidId(entryId) && isOwner(userId) &&
+          isValidSearchHistoryEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['query', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+    }
+  }
+}
